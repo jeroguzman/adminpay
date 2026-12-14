@@ -19,6 +19,7 @@ const badgeVariants = cva(
         link: "text-primary underline-offset-4 [a&]:hover:underline",
         success: "bg-success/12 text-success [a&]:hover:bg-success/20",
         warning: "bg-warning/15 text-warning [a&]:hover:bg-warning/25",
+        partial: "border-dashed border-warning/70 text-warning",
         danger: "bg-destructive/10 text-destructive [a&]:hover:bg-destructive/20",
         brand: "bg-primary/12 text-primary [a&]:hover:bg-primary/20",
       },

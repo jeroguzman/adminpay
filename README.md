@@ -66,6 +66,8 @@ El `Dockerfile` compila la app y guarda la base SQLite en `/data`, así que hace
 
 ## Código
 
+La documentación técnica completa (arquitectura, flujos, endpoints y deuda técnica) está en [docs/DOCUMENTACION_TECNICA.md](docs/DOCUMENTACION_TECNICA.md) y las reglas de la interfaz en [docs/SISTEMA_DE_DISENO.md](docs/SISTEMA_DE_DISENO.md).
+
 ```
 src/server.js      rutas, webhook, eventos en vivo, administración
 src/billing.js     periodos, cargos, QR y push, conciliación, saldos

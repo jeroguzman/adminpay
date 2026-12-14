@@ -1,10 +1,10 @@
 import {
-  ArrowRight, Bell, Building2, CalendarPlus, ChevronLeft, CircleCheck, Copy, ExternalLink, Landmark,
-  LogOut, MessageCircle, Printer, Receipt, RefreshCw, Send, Smartphone, Trash2, TriangleAlert, Users,
+  ArrowRight, Bell, Building2, CalendarPlus, Check, ChevronDown, ChevronLeft, CircleCheck, Copy, ExternalLink, Landmark,
+  LoaderCircle, MessageCircle, Printer, Receipt, RefreshCw, Send, Smartphone, Trash2, TriangleAlert, Users,
 } from 'lucide-react';
 import { config } from '../config.js';
 import { money, dateTime, dateLong, STATUS, BANK_STATUS, methodLabel, REMINDER } from './format.js';
-import { Layout, NavLink, PageHeader, Field, OrDivider, NAME, page, fragment } from './layout.jsx';
+import { Layout, AdminLayout, NavLink, PublicNav, Container, PageHeader, Field, OrDivider, NAME, page, fragment } from './layout.jsx';
 import { cn } from '@/lib/utils';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Card, CardHeader, CardTitle, CardDescription, CardAction, CardContent, CardFooter } from '@/components/ui/card';
@@ -21,29 +21,16 @@ const firstName = (n) => (n || '').trim().split(/\s+/)[0] || '—';
 const waLink = (unit, text) => `https://wa.me/${unit.phone ? `52${unit.phone}` : ''}?text=${encodeURIComponent(text)}`;
 const portalUrl = (token) => `${config.baseUrl}/r/${token}`;
 const demoMoney = () => money(Math.round(config.demoAmount * 100));
+const todayMx = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Mexico_City' }).format(new Date());
 const shortDay = (iso) => new Intl.DateTimeFormat('es-MX', { timeZone: 'UTC', weekday: 'short', day: 'numeric', month: 'short' }).format(new Date(`${iso}T00:00:00Z`));
 const btn = (variant = 'default', size = 'default', className) => cn(buttonVariants({ variant, size }), className);
 // Tablas dentro de tarjetas: aire a los lados de la primera y última columna.
 const tableEdges = '[&_tr>*:first-child]:pl-6 [&_tr>*:last-child]:pr-6';
+const link = 'text-primary underline-offset-4 hover:underline';
 
-function AdminNav({ condo, on }) {
-  if (!condo) {
-    return (
-      <>
-        <NavLink href="/admin" active>Condominios</NavLink>
-        <a href="/logout" className={btn('ghost', 'sm')}><LogOut />Salir</a>
-      </>
-    );
-  }
-  return (
-    <>
-      <NavLink href={`/admin/c/${condo.id}`} active={on === 'dash'}>Cobranza</NavLink>
-      <NavLink href={`/admin/c/${condo.id}/unidades`} active={on === 'units'}>Unidades</NavLink>
-      <NavLink href={`/admin/c/${condo.id}/ajustes`} active={on === 'settings'}>Ajustes</NavLink>
-      <NavLink href="/admin">Todos</NavLink>
-    </>
-  );
-}
+// Control segmentado con el estilo de las pestañas de shadcn (lo maneja public/app.js).
+const segList = 'inline-flex items-center gap-0.5 rounded-lg bg-muted p-[3px] text-muted-foreground';
+const segItem = 'inline-flex h-8 items-center justify-center gap-1.5 rounded-md px-3 text-sm font-medium whitespace-nowrap transition-[color,box-shadow] hover:text-foreground aria-pressed:bg-background aria-pressed:text-foreground aria-pressed:shadow-sm aria-selected:bg-background aria-selected:text-foreground aria-selected:shadow-sm';
 
 function Flash({ ok, error }) {
   return (
@@ -80,105 +67,360 @@ function FeedItem({ title, meta, children }) {
 }
 
 const Feed = ({ children }) => <ul className="divide-y">{children}</ul>;
+const Eyebrow = ({ className, children }) => <p className={cn('mb-3 text-sm font-semibold text-primary', className)}>{children}</p>;
 
 // Portada
 
-function Landing() {
-  const tiles = ['ok', 'ok', 'due', 'ok', 'ok', 'warn', 'ok', 'due', 'ok', 'ok', 'ok', 'ok'];
-  const tileColor = { ok: 'bg-emerald-300', due: 'bg-red-300', warn: 'bg-amber-300' };
-  const month = [
-    ['Día 1, 9:00', 'La administración genera el cobro de diciembre. Cada unidad recibe su cargo con su propia referencia.'],
-    ['Día 1, 9:01', 'A Mariana, del A-302, le llega la notificación de cobro en su banco. Paga desde el elevador.'],
-    ['Día 1, 9:01', 'Su departamento se pone en verde en el tablero y su recibo queda guardado con la clave de rastreo SPEI.'],
-    ['Día 7', 'A los que todavía no pagan les llega un recordatorio automático con el mismo cobro, listo para aceptar.'],
-    ['Día 10', 'Vence la cuota. La administración ya sabe cuánto entró, quién debe y desde cuándo.'],
-  ];
+// QR decorativo para la portada (no es un QR CoDi).
+function decoQr(n = 13, cell = 7) {
+  let seed = 7; let rects = '';
+  for (let y = 0; y < n; y++) {
+    for (let x = 0; x < n; x++) {
+      const fx = x >= n - 4 ? x - (n - 4) : x; const fy = y >= n - 4 ? y - (n - 4) : y;
+      const finder = (x < 4 || x >= n - 4) && (y < 4 || y >= n - 4) && !(x >= n - 4 && y >= n - 4);
+      let on;
+      if (finder) on = fx === 0 || fy === 0 || fx === 3 || fy === 3 || (fx > 0 && fx < 3 && fy > 0 && fy < 3 && fx === fy);
+      else { seed = (seed * 37 + 11) % 101; on = seed % 3 !== 0; }
+      if (on) rects += `<rect x="${x * cell}" y="${y * cell}" width="${cell}" height="${cell}"/>`;
+    }
+  }
+  const s = n * cell + 10;
+  return `<svg width="${s}" height="${s}" viewBox="-5 -5 ${s} ${s}" fill="currentColor" aria-hidden="true">${rects}</svg>`;
+}
+
+const MINI = {
+  ok: 'bg-success/15 text-success',
+  pend: 'bg-warning/15 text-warning',
+  late: 'bg-destructive/10 text-destructive',
+};
+
+function HeroArt() {
+  const units = [['A-101', 'ok'], ['A-102', 'ok'], ['A-201', 'pend'], ['A-202', 'ok'], ['A-301', 'ok'], ['A-302', 'pend', true],
+    ['B-101', 'ok'], ['B-102', 'late'], ['B-201', 'ok'], ['B-202', 'pend'], ['B-301', 'ok'], ['B-302', 'ok']];
   return (
-    <Layout nav={<><NavLink href="/demo">Demo en vivo</NavLink><a href="/admin" className={btn('outline', 'sm')}>Administradores</a></>}>
-      <section className="grid items-center gap-12 pt-4 pb-14 md:grid-cols-[minmax(0,1.3fr)_minmax(16rem,0.7fr)]">
-        <div>
-          <Badge variant="brand" className="mb-5">Pagos con CoDi, directo a la cuenta del condominio</Badge>
-          <h1 className="max-w-2xl text-4xl font-semibold tracking-tight text-balance sm:text-5xl lg:text-6xl">
-            El mantenimiento, cobrado entre vecinos.
-          </h1>
-          <p className="mt-5 max-w-xl text-lg text-muted-foreground">
-            El día 1 a cada departamento le llega su cuota como cobro CoDi en la app de su banco.
-            La acepta, el dinero cae en la cuenta del condominio en segundos y en el tablero de la administración su unidad se pone en verde.
-          </p>
-          <p className="mt-3 max-w-xl text-lg text-muted-foreground">Nadie manda capturas de pantalla ni hay que cuadrar transferencias en Excel.</p>
-          <div className="mt-8 flex flex-wrap gap-3">
-            <a className={btn('default', 'lg')} href="/demo">Ver el demo en vivo<ArrowRight /></a>
-            <a className={btn('outline', 'lg')} href="/admin">Entrar como administrador</a>
+    <div className="hero-art relative mx-auto h-[31rem] w-full max-w-[32rem] sm:h-[34rem]" data-hero data-step="1" role="img"
+      aria-label="Animación: a un vecino le llega el cobro CoDi, lo paga y su departamento se pone en verde en el tablero.">
+      <div className="absolute inset-[2.5rem_2rem_2rem_3.5rem] rounded-[3rem] bg-primary/10" />
+      <div className="absolute top-0 left-0 h-[29rem] w-60 rounded-[2.5rem] bg-[#2a1a10] p-3 shadow-2xl sm:h-[33rem] sm:w-[16.5rem]" aria-hidden="true">
+        <div className="flex h-full flex-col gap-4 rounded-[1.75rem] bg-[#3b2518] px-3.5 py-5 text-[#f7ede3]">
+          <div className="text-center">
+            <b className="block text-5xl leading-none font-semibold tracking-tight">9:01</b>
+            <span className="text-xs opacity-75">lunes 1 de diciembre</span>
           </div>
-        </div>
-        <div className="mx-auto w-full max-w-xs rotate-2 rounded-[2rem] bg-brown p-5 text-brown-foreground shadow-xl max-md:rotate-0" aria-hidden="true">
-          <div className="grid gap-0.5 rounded-2xl bg-card p-4 text-sm text-card-foreground">
-            <div className="mb-1 flex justify-between text-xs text-muted-foreground"><span>Tu banco</span><span>ahora</span></div>
+          <div className="hero-notif gap-0.5 rounded-2xl bg-white p-3.5 text-sm text-[#2a1a10]">
+            <div className="mb-1 flex justify-between text-xs text-[#6b5646]"><span>Tu banco</span><span>ahora</span></div>
             <b>Solicitud de cobro CoDi</b>
             <span>Torres Jacarandas</span>
-            <span className="text-muted-foreground">Mant Dic 2026 A-302</span>
+            <span className="text-xs text-[#6b5646]">Mant. Dic 2026, A-302</span>
             <div className="my-2 text-3xl font-semibold tracking-tight tabular-nums">$1,850.00</div>
             <div className="grid grid-cols-2 gap-2">
-              <span className="rounded-md bg-secondary py-2 text-center font-medium">Rechazar</span>
-              <span className="rounded-md bg-primary py-2 text-center font-medium text-primary-foreground">Pagar</span>
+              <span className="rounded-md bg-[#f3eadf] py-2 text-center font-medium">Rechazar</span>
+              <span className="hero-pay rounded-md bg-[#c2410c] py-2 text-center font-medium text-white transition">Pagar</span>
             </div>
           </div>
-          <div className="mt-4 grid grid-cols-6 gap-1.5">
-            {tiles.map((c, i) => <i key={i} className={cn('aspect-square rounded-md', tileColor[c])} />)}
+          <div className="hero-done rounded-2xl bg-white px-3.5 py-5 text-center text-[#2a1a10]">
+            <div className="mx-auto mb-2.5 grid size-14 place-items-center rounded-full bg-[#ddf1e8] text-[#0f6b54]"><Check className="size-8" strokeWidth={3} /></div>
+            <b>Pago enviado</b>
+            <small className="mt-1.5 block text-xs text-[#6b5646]">$1,850.00 a Torres Jacarandas</small>
+            <small className="mt-1 block text-xs text-[#6b5646]">Rastreo SPEI 2026120190014417</small>
           </div>
-          <p className="mt-3 text-center text-xs opacity-75">9 de 12 departamentos al corriente</p>
         </div>
-      </section>
+      </div>
+      <div className="hero-float absolute right-0 bottom-0 w-60 rounded-xl border bg-card p-4 text-card-foreground shadow-xl sm:w-72" aria-hidden="true">
+        <div className="flex items-center justify-between text-sm"><b className="font-semibold">Torres Jacarandas</b><span className="text-muted-foreground">Diciembre</span></div>
+        <div className="mt-1.5 mb-1 flex items-baseline gap-2">
+          <span className="text-3xl font-semibold tracking-tight tabular-nums"><span className="p-before">67%</span><span className="p-after">75%</span></span>
+          <span className="text-sm text-muted-foreground">cobrado</span>
+        </div>
+        <div className="h-2 overflow-hidden rounded-full bg-success/15"><i className="hero-bar block h-full w-[67%] rounded-full bg-success transition-[width] duration-700" /></div>
+        <div className="mt-3.5 grid grid-cols-4 gap-1.5">
+          {units.map(([u, c, target]) => <span key={u} className={cn('rounded-md py-1.5 text-center text-[0.7rem] font-semibold transition-colors duration-500', MINI[c], target && 'hero-target')}>{u}</span>)}
+        </div>
+        <div className="hero-toast absolute -top-6 -left-4 rounded-lg bg-success px-3.5 py-2.5 text-sm font-medium text-white shadow-lg sm:-left-10">A-302 pagó $1,850</div>
+      </div>
+    </div>
+  );
+}
 
-      <section className="border-t py-12">
-        <h2 className="text-2xl font-semibold tracking-tight">Así se ve un mes</h2>
-        <ol className="mt-6 max-w-3xl">
-          {month.map(([when, text], i) => (
-            <li key={i} className="grid gap-1 border-b border-dashed py-4 last:border-0 sm:grid-cols-[7rem_1fr] sm:gap-6">
-              <span className="font-medium text-primary tabular-nums">{when}</span>
-              <p>{text}</p>
-            </li>
-          ))}
-        </ol>
-      </section>
+function StepCard({ n, title, demo, children }) {
+  return (
+    <li>
+      <Card className="h-full gap-4 py-5">
+        <CardHeader className="px-5">
+          <CardTitle className="flex items-center gap-2.5">
+            <span className="grid size-7 shrink-0 place-items-center rounded-full bg-primary/12 text-sm text-primary">{n}</span>{title}
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="grid gap-4 px-5">
+          <div className="min-h-44 rounded-lg bg-muted p-4 text-sm" aria-hidden="true" {...demo.props}>{demo.children}</div>
+          <p className="text-sm text-muted-foreground">{children}</p>
+        </CardContent>
+      </Card>
+    </li>
+  );
+}
 
-      <section className="grid gap-4 border-t pt-12 md:grid-cols-2">
-        <Card>
-          <CardHeader>
-            <Building2 className="mb-2 size-6 text-primary" />
-            <CardTitle className="text-lg">Para la administración</CardTitle>
-            <CardDescription className="text-base">
-              Ve el porcentaje de cobranza en tiempo real y la lista de morosos. El dinero entra directo a la CLABE del condominio: {NAME} nunca lo toca.
-            </CardDescription>
-          </CardHeader>
-        </Card>
-        <Card>
-          <CardHeader>
-            <Users className="mb-2 size-6 text-primary" />
-            <CardTitle className="text-lg">Para los vecinos</CardTitle>
-            <CardDescription className="text-base">
-              Cada unidad tiene un link privado con su saldo, su QR para pagar y sus recibos. No hay que descargar nada ni crear cuenta.
-            </CardDescription>
-          </CardHeader>
-        </Card>
-      </section>
+const TRY = {
+  ok: 'bg-success/12 text-success cursor-default',
+  pend: 'bg-warning/15 text-warning',
+  late: 'bg-destructive/10 text-destructive',
+};
+
+function Landing() {
+  const tryUnits = [['A-101', 'ok'], ['A-102', 'pend'], ['A-103', 'ok'], ['A-104', 'late'], ['B-101', 'ok'], ['B-102', 'ok'], ['B-103', 'pend'], ['B-104', 'ok'],
+    ['C-101', 'pend'], ['C-102', 'ok'], ['C-103', 'ok'], ['C-104', 'late'], ['D-101', 'ok'], ['D-102', 'pend'], ['D-103', 'ok'], ['D-104', 'ok']];
+  const tryLabel = { ok: 'Pagado', pend: 'Pendiente', late: 'Vencido' };
+  const tryOwe = { ok: '$1,850', pend: 'Debe $1,850', late: 'Debe $3,700' };
+  const faqs = [
+    ['¿Los vecinos necesitan descargar algo?', 'No. Pagan desde la app de su banco con CoDi, o con el QR y el link de pago de su portal. No crean cuenta.'],
+    ['¿Quién guarda el dinero?', `Nadie más que el condominio. Cada pago llega directo a la CLABE registrada a su nombre; ${NAME} nunca lo toca.`],
+    ['¿Qué pasa si alguien paga solo una parte?', 'El cargo queda como parcial y su QR se vuelve a generar por lo que falta. Si paga de más, queda saldo a favor.'],
+    ['¿Y si ya tengo la lista de departamentos en Excel?', 'Pégala tal cual: unidad, residente, celular y cuota. Si la unidad ya existe, se actualiza.'],
+    ['¿Cómo sé quién pagó?', 'Cada pago marca su unidad en verde en el tablero al momento y guarda el recibo con la clave de rastreo SPEI.'],
+  ];
+  const checks = (items) => (
+    <ul className="mt-5 grid gap-3">
+      {items.map((t) => <li key={t} className="flex gap-2.5"><CircleCheck className="mt-0.5 size-5 shrink-0" />{t}</li>)}
+    </ul>
+  );
+  return (
+    <Layout nav={<PublicNav />} bare>
+      <main>
+        <Container wide className="grid items-center gap-12 pt-10 pb-16 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]" >
+          <div>
+            <Badge variant="outline" className="mb-5 gap-2 bg-card py-1 text-sm">
+              <span className="relative flex size-2"><span className="absolute inline-flex size-full animate-ping rounded-full bg-success opacity-60" /><span className="relative inline-flex size-2 rounded-full bg-success" /></span>
+              Cobranza con CoDi, en tiempo real
+            </Badge>
+            <h1 className="max-w-2xl text-4xl font-semibold tracking-tight text-balance sm:text-5xl lg:text-6xl">
+              Cobra el mantenimiento sin perseguir a <span className="text-primary">nadie</span>.
+            </h1>
+            <p className="mt-5 max-w-xl text-lg text-muted-foreground">
+              Cada mes, a cada departamento le llega su cuota como cobro CoDi en la app de su banco. La acepta, el dinero cae en la cuenta del condominio y su unidad se pone en verde en tu tablero.
+            </p>
+            <ul className="mt-5 flex flex-wrap gap-2">
+              {['Sin capturas de pantalla', 'Sin cuadrar en Excel', 'Sin apps que descargar'].map((t) => (
+                <li key={t}><Badge variant="secondary" className="gap-1.5 py-1 text-sm"><Check className="text-success" />{t}</Badge></li>
+              ))}
+            </ul>
+            <div className="mt-8 flex flex-wrap gap-3">
+              <a className={btn('default', 'lg')} href="/demo">Ver el demo en vivo<ArrowRight /></a>
+              <a className={btn('outline', 'lg')} href="#como">Cómo funciona</a>
+            </div>
+          </div>
+          <HeroArt />
+        </Container>
+
+        <section className="bg-brown py-10 text-brown-foreground">
+          <Container wide className="grid gap-6 sm:grid-cols-3">
+            {[['Segundos', 'Lo que tarda un pago CoDi en llegar a la cuenta y marcarse solo.'],
+              ['0 apps', 'Los vecinos pagan desde la app de su banco. No crean cuenta.'],
+              ['Hasta 6', 'Recordatorios automáticos por cuota, entre 9:00 y 20:00.']].map(([b, t]) => (
+              <div key={b}><b className="block text-3xl font-semibold tracking-tight">{b}</b><span className="mt-1 block text-sm opacity-80">{t}</span></div>
+            ))}
+          </Container>
+        </section>
+
+        <Container wide className="scroll-mt-16 py-20" >
+          <section id="como" className="scroll-mt-20">
+            <Eyebrow>Cómo funciona</Eyebrow>
+            <h2 className="max-w-2xl text-3xl font-semibold tracking-tight text-balance">Un mes de cobranza, en cuatro pasos que se hacen solos.</h2>
+            <p className="mt-3 text-lg text-muted-foreground">Tú generas el cobro una vez. Lo demás pasa mientras haces otra cosa.</p>
+            <ol className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4" data-steps>
+              <StepCard n="1" title="Generas el cobro del mes" demo={{ children: (
+                <>
+                  <span className="inline-flex rounded-md bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground transition-colors [&.done]:bg-success [&.done]:text-white" data-gen-btn>Generar cobro de diciembre</span>
+                  <div className="gen-cells mt-3 grid grid-cols-5 gap-1.5" data-gen-cells>
+                    {Array.from({ length: 10 }, (_, i) => <i key={i} className="h-7 rounded-md border border-dashed border-input" />)}
+                  </div>
+                </>
+              ) }}>Cada unidad recibe su cargo con su propia referencia. Un clic, todo el edificio.</StepCard>
+              <StepCard n="2" title="Cada vecino paga como prefiera" demo={{ props: { 'data-methods': '' }, children: (
+                <>
+                  <div className="demo-seg inline-flex gap-0.5 rounded-full bg-background p-0.5 text-xs font-medium text-muted-foreground">
+                    <span className="on rounded-full px-2.5 py-1">Push</span><span className="rounded-full px-2.5 py-1">QR</span><span className="rounded-full px-2.5 py-1">Link</span>
+                  </div>
+                  <div className="mpanel on mt-3 rounded-lg border bg-card p-3 text-xs">
+                    <b className="text-sm">Solicitud de cobro CoDi</b><br /><span className="text-muted-foreground">Mant. Dic, B-104</span>
+                    <div className="mt-2 flex items-center justify-between"><span className="text-lg font-semibold">$1,850</span><span className="rounded-md bg-primary px-2.5 py-1 font-medium text-primary-foreground">Pagar</span></div>
+                  </div>
+                  <div className="mpanel mt-3 text-xs">
+                    <div className="flex items-center gap-3 rounded-lg border bg-card p-2">
+                      <span className="shrink-0 text-foreground" dangerouslySetInnerHTML={{ __html: decoQr() }} />
+                      <span className="text-muted-foreground">Escanea con la app de tu banco, en “Pagar con QR”.</span>
+                    </div>
+                  </div>
+                  <div className="mpanel mt-3 rounded-lg border bg-card p-3 text-xs">
+                    <span className="text-muted-foreground">Link de pago de B-104</span>
+                    <div className="mt-2 grid gap-1.5">
+                      <span className="rounded-md bg-primary py-1.5 text-center font-medium text-primary-foreground">Pagar con CoDi</span>
+                      <span className="rounded-md border bg-background py-1.5 text-center font-medium">Pagar con tarjeta</span>
+                    </div>
+                  </div>
+                </>
+              ) }}>Notificación en su banco, QR en su portal o link de pago para quien le ayuda a pagar.</StepCard>
+              <StepCard n="3" title="El pago se concilia solo" demo={{ children: (
+                <>
+                  <div className="mb-2 flex items-center gap-2 font-medium"><span className="size-2 rounded-full bg-success" />Pagos en vivo</div>
+                  <ul className="mfeed" data-feed>
+                    {[['A-302', 'Push CoDi', '+$1,850'], ['B-104', 'QR CoDi', '+$1,850'], ['C-201', 'Link', '+$2,100']].map(([u, m, a]) => (
+                      <li key={u} className="mb-1.5 items-center justify-between rounded-md bg-card px-2.5 py-1.5 text-xs">
+                        <span><b>{u}</b> <span className="text-muted-foreground">{m}</span></span><b className="text-success">{a}</b>
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              ) }}>El banco avisa, la unidad se pone en verde y el recibo queda con su clave de rastreo SPEI.</StepCard>
+              <StepCard n="4" title="Recuerda a quien falta" demo={{ props: { 'data-remind': '' }, children: (
+                <>
+                  <div className="relative mx-1 mb-4">
+                    <div className="absolute inset-x-2 top-2 h-0.5 bg-border" />
+                    <div className="mdays relative flex justify-between">
+                      {['Día 7', 'Día 9', 'Día 10', 'Día 13'].map((d, i) => <span key={d} className={cn('flex flex-col items-center gap-1 text-xs font-medium', i === 0 && 'on')}>{d}</span>)}
+                    </div>
+                  </div>
+                  {['Hola Luis, tu cuota de diciembre vence el día 10. Te mandamos el cobro a tu banco.',
+                    'Faltan pocos días: tu cobro CoDi de $1,850 sigue esperando en tu banco.',
+                    'Hoy vence tu cuota de mantenimiento. Acepta el cobro en tu banco y listo.',
+                    'Tu cuota de diciembre está vencida. Puedes pagarla desde tu portal o tu banco.'].map((m, i) => (
+                    <div key={i} className={cn('mmsg rounded-xl rounded-bl-sm bg-card px-3 py-2 text-xs shadow-sm', i === 0 && 'on')}>{m}</div>
+                  ))}
+                </>
+              ) }}>Antes de vencer, el día que vence y después. Solo a quien no ha pagado.</StepCard>
+            </ol>
+          </section>
+        </Container>
+
+        <Container wide className="pb-20">
+          <Card id="prueba" className="scroll-mt-20 border-primary/25 bg-primary/5" data-try="">
+            <CardContent className="grid gap-10 lg:grid-cols-2">
+              <div>
+                <Eyebrow className="text-success">Pruébalo aquí</Eyebrow>
+                <h2 className="text-3xl font-semibold tracking-tight text-balance">Toca un departamento pendiente y págalo.</h2>
+                <p className="mt-3 text-muted-foreground">Así ve la administración su tablero cuando llegan los pagos. En el demo en vivo el cobro es real y lo pagas desde tu banco.</p>
+                <div className="my-6 grid grid-cols-2 gap-3">
+                  <div className="rounded-lg border bg-card p-4">
+                    <b className="block text-2xl font-semibold tabular-nums" data-try-pct="">63%</b>
+                    <span className="text-sm text-muted-foreground">Cobranza de diciembre</span>
+                    <div className="mt-2 h-2 overflow-hidden rounded-full bg-success/15"><i className="block h-full rounded-full bg-success transition-[width] duration-500" data-try-bar="" style={{ width: '63%' }} /></div>
+                  </div>
+                  <div className="rounded-lg border bg-card p-4">
+                    <b className="block text-2xl font-semibold tabular-nums" data-try-collected="">$18,500</b>
+                    <span className="text-sm text-muted-foreground">Recaudado</span>
+                  </div>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <a className={btn()} href="/demo">Abrir el demo con cobro real</a>
+                  <Button variant="outline" type="button" data-try-reset=""><RefreshCw />Reiniciar</Button>
+                </div>
+              </div>
+              <div>
+                <div className="mb-3 flex flex-wrap gap-1.5"><Badge variant="success">Pagado</Badge><Badge variant="warning">Pendiente</Badge><Badge variant="danger">Vencido</Badge></div>
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                  {tryUnits.map(([u, c]) => (
+                    <button key={u} type="button" data-unit={u} data-orig={c} data-state={c} aria-label={`${u}, ${tryLabel[c]}`}
+                      className={cn('flex min-h-20 flex-col items-start gap-0.5 rounded-lg p-3 text-left transition-[background-color,color,transform] duration-500 hover:-translate-y-0.5',
+                        'data-[state=ok]:cursor-default data-[state=ok]:bg-success/12 data-[state=ok]:text-success data-[state=pend]:bg-warning/15 data-[state=pend]:text-warning data-[state=late]:bg-destructive/10 data-[state=late]:text-destructive')}>
+                      <b className="text-base font-semibold">{u}</b>
+                      <span className="text-xs font-medium" data-st="">{tryLabel[c]}</span>
+                      <span className="text-xs font-medium" data-owe="">{tryOwe[c]}</span>
+                    </button>
+                  ))}
+                </div>
+                <div className="sr-only" aria-live="polite" data-try-live="" />
+              </div>
+            </CardContent>
+          </Card>
+        </Container>
+
+        <section id="dinero" className="border-y bg-muted/50 py-20">
+          <Container wide>
+            <Eyebrow>Tu dinero</Eyebrow>
+            <h2 className="max-w-3xl text-3xl font-semibold tracking-tight text-balance">El dinero va directo a la cuenta del condominio. Nosotros nunca lo tocamos.</h2>
+            <p className="mt-3 max-w-2xl text-lg text-muted-foreground">Los pagos viajan por CoDi y SPEI, la infraestructura de Banco de México. {NAME} solo escucha el aviso del pago para marcar la unidad.</p>
+            <div className="mt-10 flex flex-col items-stretch gap-3 md:flex-row md:items-center">
+              <div className="flex-1 rounded-xl border bg-card p-5"><b className="block">El vecino</b><span className="text-sm text-muted-foreground">Acepta el cobro en la app de su banco.</span></div>
+              <ArrowRight className="mx-auto size-6 shrink-0 text-muted-foreground max-md:rotate-90" />
+              <div className="flex-1 rounded-xl bg-brown p-5 text-brown-foreground"><b className="block">CoDi y SPEI</b><span className="text-sm opacity-80">Banxico mueve el dinero en segundos.</span></div>
+              <ArrowRight className="mx-auto size-6 shrink-0 text-muted-foreground max-md:rotate-90" />
+              <div className="flex-1 rounded-xl border border-success/25 bg-success/10 p-5"><b className="block">La CLABE del condominio</b><span className="text-sm text-muted-foreground">El dinero llega a su cuenta, a su nombre.</span></div>
+            </div>
+            <div className="mt-4 flex flex-wrap items-baseline gap-x-2 rounded-xl border border-dashed border-primary/40 p-4 text-sm">
+              <b className="text-primary">{NAME}</b><span className="text-muted-foreground">Recibe el aviso del pago, marca la unidad en verde y guarda el recibo con su clave de rastreo.</span>
+            </div>
+          </Container>
+        </section>
+
+        <Container wide className="grid gap-4 py-20 md:grid-cols-2">
+          <Card className="border-0 bg-brown text-brown-foreground">
+            <CardContent>
+              <Eyebrow className="text-amber-300">Para la administración</Eyebrow>
+              <h3 className="text-2xl font-semibold tracking-tight">Sabes quién pagó sin preguntar.</h3>
+              {checks(['Porcentaje de cobranza en tiempo real.', 'Lista de morosos y desde cuándo deben.', 'Importa las unidades pegando desde Excel.', 'Pagos sin identificar, separados para revisarlos.'])}
+            </CardContent>
+          </Card>
+          <Card>
+            <CardContent>
+              <Eyebrow className="text-success">Para los vecinos</Eyebrow>
+              <h3 className="text-2xl font-semibold tracking-tight">Pagar toma lo que tarda el elevador.</h3>
+              <div className="[&_svg]:text-success">
+                {checks(['Un link privado con su saldo y su QR.', 'Sin descargar nada ni crear cuenta.', 'Recibo con clave de rastreo, listo para imprimir.', 'Si paga una parte, el QR se ajusta a lo que falta.'])}
+              </div>
+            </CardContent>
+          </Card>
+        </Container>
+
+        <Container className="scroll-mt-20 pb-20" >
+          <section id="preguntas" className="scroll-mt-20">
+            <h2 className="mb-4 text-3xl font-semibold tracking-tight">Preguntas frecuentes</h2>
+            {faqs.map(([q, a], i) => (
+              <details key={q} open={i === 0} className="group border-b">
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-4 py-4 font-medium hover:underline [&::-webkit-details-marker]:hidden">
+                  {q}<ChevronDown className="size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180" />
+                </summary>
+                <p className="pb-4 text-muted-foreground">{a}</p>
+              </details>
+            ))}
+          </section>
+        </Container>
+
+        <Container wide className="pb-20">
+          <div className="flex flex-wrap items-center justify-between gap-6 rounded-2xl bg-primary p-8 text-primary-foreground sm:p-10">
+            <div className="max-w-xl">
+              <h2 className="text-3xl font-semibold tracking-tight text-balance">Este mes, que el tablero se ponga verde solo.</h2>
+              <p className="mt-2 opacity-90">Crea tu condominio, importa las unidades y genera el primer cobro hoy.</p>
+            </div>
+            <div className="flex flex-wrap gap-3">
+              <a className={btn('secondary', 'lg', 'bg-background text-foreground hover:bg-background/90')} href="/demo">Ver el demo en vivo</a>
+              <a className={btn('outline', 'lg', 'border-primary-foreground/40 bg-transparent text-primary-foreground hover:bg-primary-foreground/10 hover:text-primary-foreground dark:bg-transparent')} href="/admin">Entrar como administrador</a>
+            </div>
+          </div>
+        </Container>
+      </main>
+      <footer className="border-t py-8 text-sm text-muted-foreground">
+        <Container wide className="flex flex-wrap justify-between gap-2">
+          <span><b className="font-semibold text-foreground">{NAME}</b>, cobranza de mantenimiento para condominios, privadas y edificios.</span>
+          <span>CoDi® es una marca de Banco de México.</span>
+        </Container>
+      </footer>
     </Layout>
   );
 }
 
 function Login({ error }) {
   return (
-    <Layout title="Entrar">
+    <Layout title="Entrar" nav={<><NavLink href="/">Inicio</NavLink><NavLink href="/demo">Demo en vivo</NavLink></>}>
       <Card className="mx-auto mt-6 max-w-sm">
         <CardHeader>
-          <CardTitle className="text-xl">Administración</CardTitle>
-          <CardDescription>Entra para gestionar la cobranza de tus condominios.</CardDescription>
+          <Eyebrow className="mb-1">Administración</Eyebrow>
+          <CardTitle className="text-2xl">Entra a tu tablero</CardTitle>
+          <CardDescription>Gestiona la cobranza de tus condominios.</CardDescription>
         </CardHeader>
         <CardContent>
           {error ? <Alert variant="destructive" className="mb-4"><TriangleAlert /><AlertTitle>{error}</AlertTitle></Alert> : null}
           <form method="post" action="/login" className="grid gap-4">
             <Field id="pw" label="Contraseña"><Input id="pw" name="password" type="password" autoFocus required /></Field>
-            <Button wrapperClassName="w-full">Entrar</Button>
+            <Button size="lg" className="w-full">Entrar</Button>
           </form>
         </CardContent>
       </Card>
@@ -205,8 +447,8 @@ function DemoToggle({ condo, back, size = 'sm', primary = false }) {
 function CondoList({ condos, flash }) {
   const hasSample = condos.some((c) => c.sample);
   return (
-    <Layout title="Condominios" nav={<AdminNav />}>
-      <PageHeader title="Tus condominios" description="Elige uno para ver su cobranza, o da de alta uno nuevo." />
+    <AdminLayout title="Condominios" on="all">
+      <PageHeader eyebrow="Administración" title="Tus condominios" />
       <Flash ok={flash} />
       <div className="grid gap-4">
         {condos.map((c) => (
@@ -221,7 +463,7 @@ function CondoList({ condos, flash }) {
               </CardAction>
             </CardHeader>
             <CardFooter className="flex-wrap gap-2 border-t">
-              <a className={btn('outline', 'sm')} href={`/admin/c/${c.id}`}>Abrir</a>
+              <a className={btn('default', 'sm')} href={`/admin/c/${c.id}`}>Abrir</a>
               <a className={btn('outline', 'sm')} href={`/admin/c/${c.id}/ajustes`}>Editar</a>
               <DemoToggle condo={c} back="/admin" />
               <a className={btn('ghost', 'sm', 'text-destructive hover:text-destructive')} href={`/admin/c/${c.id}/ajustes#eliminar`}><Trash2 />Eliminar</a>
@@ -229,7 +471,7 @@ function CondoList({ condos, flash }) {
           </Card>
         ))}
         {condos.length ? null : (
-          <Card><CardContent className="text-muted-foreground">Todavía no tienes condominios.</CardContent></Card>
+          <Card><CardContent className="text-muted-foreground">Todavía no tienes condominios. Crea el primero abajo.</CardContent></Card>
         )}
 
         <Card>
@@ -267,7 +509,7 @@ function CondoList({ condos, flash }) {
           </Card>
         )}
       </div>
-    </Layout>
+    </AdminLayout>
   );
 }
 
@@ -283,40 +525,53 @@ function BankBadge({ condo }) {
   );
 }
 
+// Estado que se muestra en el tablero: un cargo sin pagar después de su vencimiento es "vencido".
+function tileStatus(t, period) {
+  if (!t.status) return null;
+  if (t.status !== 'paid' && period?.due_date && period.due_date < todayMx()) return 'late';
+  return t.status;
+}
+const FILTER = { paid: 'paid', pending: 'due', partial: 'due', late: 'late' };
+
 const TILE = {
   paid: 'border-success/25 bg-success/10 [&_b]:text-success',
-  partial: 'border-warning/30 bg-warning/12 [&_b]:text-warning',
-  pending: 'border-destructive/20 bg-destructive/8 [&_b]:text-destructive',
+  partial: 'border-dashed border-warning/70 bg-card [&_b]:text-warning',
+  pending: 'border-warning/30 bg-warning/12 [&_b]:text-warning',
+  late: 'border-destructive/20 bg-destructive/8 [&_b]:text-destructive',
 };
 
-function Tiles({ tiles, demo, admin, condo }) {
+function Tiles({ tiles, demo, admin, condo, period }) {
   return (
-    <div className="grid grid-cols-[repeat(auto-fill,minmax(7rem,1fr))] gap-2">
+    <div className="grid grid-cols-[repeat(auto-fill,minmax(7rem,1fr))] gap-2" data-tiles="">
       {tiles.map((t) => {
-        const s = STATUS[t.status];
+        const st = tileStatus(t, period);
+        const s = STATUS[st];
         const href = admin ? `/admin/c/${condo.id}/u/${t.unit_id}` : demo && t.payable ? `/r/${t.token}?demo=1` : null;
-        const cls = cn('block rounded-lg border bg-card px-3 py-2.5 transition-[transform,box-shadow]', TILE[t.status], href && 'hover:shadow-md hover:-translate-y-0.5');
+        const cls = cn('block rounded-lg border bg-card px-3 py-2.5 transition-[transform,box-shadow]', TILE[st], href && 'hover:shadow-md hover:-translate-y-0.5');
+        const owe = st === 'paid' ? money(t.amount_cents) : `Debe ${money(t.amount_cents - t.paid_cents)}`;
         const inner = (
           <>
             <b className="block text-sm font-semibold">{t.label}</b>
-            <span className="block truncate text-xs text-muted-foreground">{demo ? s?.label || 'Sin cargo' : firstName(t.resident_name)}</span>
-            <span className="block text-xs text-muted-foreground tabular-nums">{t.status === 'paid' ? money(t.amount_cents) : money(t.amount_cents - t.paid_cents)}</span>
+            {demo ? null : <span className="block truncate text-xs text-muted-foreground">{firstName(t.resident_name)}</span>}
+            <span className="block text-xs font-medium">{s?.label || 'Sin cargo'}</span>
+            {st ? <span className="block text-xs text-muted-foreground tabular-nums">{owe}</span> : null}
           </>
         );
+        const attrs = { 'data-unit': t.unit_id, 'data-filter': FILTER[st] || 'none', title: `${t.label}: ${s?.label || 'Sin cargo'}` };
         return href
-          ? <a key={t.unit_id} className={cls} data-unit={t.unit_id} href={href} title={s?.label}>{inner}</a>
-          : <div key={t.unit_id} className={cls} data-unit={t.unit_id} title={s?.label}>{inner}</div>;
+          ? <a key={t.unit_id} className={cls} href={href} {...attrs}>{inner}</a>
+          : <div key={t.unit_id} className={cls} {...attrs}>{inner}</div>;
       })}
     </div>
   );
 }
 
-function Kpi({ label, value, children }) {
+function Kpi({ label, value, valueClass, children }) {
   return (
     <Card className="gap-3 py-5">
       <CardHeader className="px-5">
         <CardDescription>{label}</CardDescription>
-        <CardTitle className="text-2xl font-semibold tabular-nums">{value}</CardTitle>
+        <CardTitle className={cn('text-2xl font-semibold tabular-nums', valueClass)}>{value}</CardTitle>
       </CardHeader>
       {children ? <CardContent className="px-5">{children}</CardContent> : null}
     </Card>
@@ -325,16 +580,26 @@ function Kpi({ label, value, children }) {
 
 function ReminderCard({ condo, r }) {
   const settings = `/admin/c/${condo.id}/ajustes#recordatorios`;
+  const d = condo.due_day;
+  const days = [];
+  if (condo.remind_before_days > 0) days.push(['Antes', `Día ${Math.max(1, d - condo.remind_before_days)}`]);
+  if (condo.remind_on_due) days.push(['Vence', `Día ${d}`]);
+  if (condo.remind_after_days > 0) days.push(['Después', `Cada ${condo.remind_after_days} d`]);
   return (
     <Card className="gap-4">
       <CardHeader>
         <CardTitle className="flex items-center gap-2"><Bell className="size-4 text-muted-foreground" />Recordatorios</CardTitle>
         <CardAction><a href={settings} className={btn('link', 'sm', 'h-auto px-0')}>{condo.reminders_on ? 'Configurar' : 'Activar'}</a></CardAction>
       </CardHeader>
-      <CardContent className="text-sm">
+      <CardContent className="grid gap-3 text-sm">
         {!condo.reminders_on ? <p className="text-muted-foreground">Desactivados.</p>
           : r?.next ? <p>Próximo envío: <b>{shortDay(r.next)}</b> a {r.count} {r.count === 1 ? 'unidad' : 'unidades'}</p>
             : <p className="text-muted-foreground">No hay recordatorios pendientes.</p>}
+        {condo.reminders_on && days.length ? (
+          <div className="flex flex-wrap gap-1.5">
+            {days.map(([k, v], i) => <Badge key={k} variant={i === 0 ? 'brand' : 'outline'} title={k}>{v}</Badge>)}
+          </div>
+        ) : null}
         {condo.reminders_on && r?.recent.length ? (
           <Feed>
             {r.recent.map((x, i) => (
@@ -350,28 +615,31 @@ function ReminderCard({ condo, r }) {
 }
 
 function DashboardLive({ condo, period, stats, tiles, feed, unmatched, delinquents, admin, demo, reminders }) {
+  const filters = [['all', 'Todas'], ['due', 'Pendientes'], ['late', 'Vencidas'], ['paid', 'Pagadas']];
   return (
     <>
-      <div className="my-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Kpi label={`Cobranza de ${period.name.toLowerCase()}`} value={`${stats.pct}%`}>
+      <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <Kpi label={`Cobranza de ${period.name.toLowerCase()}`} value={`${stats.pct || 0}%`}>
           <Progress value={stats.pct} className="bg-success/15 [&>*]:bg-success" />
         </Kpi>
-        <Kpi label="Recaudado" value={money(stats.collected)} />
-        <Kpi label="Por cobrar" value={money(stats.pending)} />
+        <Kpi label="Recaudado" value={money(stats.collected)} valueClass="text-success" />
+        <Kpi label={`Por cobrar, vence el ${dateLong(period.due_date)}`} value={money(stats.pending)} valueClass="text-warning" />
         <Kpi label="Unidades al corriente" value={<>{stats.paid_units || 0}<span className="text-base font-normal text-muted-foreground"> / {stats.units || 0}</span></>} />
       </div>
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(16rem,1fr)]">
         <Card>
-          <CardHeader>
+          <CardHeader className="flex flex-wrap items-center justify-between gap-3">
             <CardTitle className="text-lg">{period.name}</CardTitle>
-            <CardDescription>Vence el {dateLong(period.due_date)}</CardDescription>
-            <CardAction className="flex flex-wrap gap-1.5 max-sm:hidden">
-              <Badge variant="success">Pagado</Badge><Badge variant="warning">Parcial</Badge><Badge variant="danger">Pendiente</Badge>
-            </CardAction>
+            <div className={cn(segList, 'max-w-full overflow-x-auto')} role="group" aria-label="Filtrar unidades" data-filters="">
+              {filters.map(([f, l]) => <button key={f} type="button" className={segItem} data-f={f} aria-pressed={f === 'all' ? 'true' : 'false'}>{l}</button>)}
+            </div>
           </CardHeader>
           <CardContent>
-            <Tiles tiles={tiles} demo={demo} admin={admin} condo={condo} />
-            {demo ? <p className="mt-4 text-sm text-muted-foreground">Toca un departamento en rojo para abrir su portal de residente y pagarlo con CoDi.</p> : null}
+            <Tiles tiles={tiles} demo={demo} admin={admin} condo={condo} period={period} />
+            <p className="mt-4 text-sm text-muted-foreground">
+              {demo ? 'Toca un departamento pendiente para abrir su portal de residente y pagarlo con CoDi.'
+                : 'Toca una unidad para ver sus cargos, mandarle el cobro o copiar su link.'}
+            </p>
           </CardContent>
         </Card>
         <div className="grid gap-4">
@@ -387,20 +655,24 @@ function DashboardLive({ condo, period, stats, tiles, feed, unmatched, delinquen
                 <Feed>
                   {feed.map((p) => (
                     <FeedItem key={p.id} title={p.unit_label || 'Sin identificar'} meta={`${methodLabel(p.method)}, ${dateTime(p.date_paid)}`}>
-                      <b className="font-semibold">{money(p.amount_cents)}</b>
+                      <b className="font-semibold text-success">+{money(p.amount_cents)}</b>
                     </FeedItem>
                   ))}
                 </Feed>
-              ) : <p className="text-sm text-muted-foreground">Todavía no hay pagos este periodo.</p>}
+              ) : <p className="text-sm text-muted-foreground">Todavía no hay pagos este periodo. Aparecen aquí en cuanto llegan.</p>}
             </CardContent>
           </Card>
           {admin && !condo.sample ? <ReminderCard condo={condo} r={reminders} /> : null}
           {delinquents.length ? (
-            <Card className="gap-4">
-              <CardHeader><CardTitle>Morosos (2+ meses)</CardTitle></CardHeader>
+            <Card className="gap-4 border-destructive/25 bg-destructive/[0.03]">
+              <CardHeader><CardTitle>Morosos, 2 meses o más</CardTitle></CardHeader>
               <CardContent>
                 <Feed>
-                  {delinquents.map((d) => <FeedItem key={d.label} title={d.label} meta={`${d.periods_due} meses`}><b className="font-semibold text-destructive">{money(d.owed)}</b></FeedItem>)}
+                  {delinquents.map((d) => (
+                    <FeedItem key={d.id} title={admin ? <a className="hover:text-primary" href={`/admin/c/${condo.id}/u/${d.id}`}>{d.label}</a> : d.label} meta={`${d.periods_due} meses`}>
+                      <b className="font-semibold text-destructive">{money(d.owed)}</b>
+                    </FeedItem>
+                  ))}
                 </Feed>
               </CardContent>
             </Card>
@@ -427,19 +699,14 @@ function DashboardLive({ condo, period, stats, tiles, feed, unmatched, delinquen
 function Dashboard(data) {
   const { condo, periods, period, admin, demo, nextKeyName, unitsCount } = data;
   const anyPayable = (data.tiles || []).some((t) => t.payable);
-  return (
-    <Layout
-      title={condo.name}
-      wide
-      nav={admin ? <AdminNav condo={condo} on="dash" /> : <><NavLink href="/">Inicio</NavLink><a href="/admin" className={btn('outline', 'sm')}>Administradores</a></>}
-      bodyProps={{ 'data-sse': `/events/condo/${condo.id}` }}
-    >
+  const body = (
+    <>
       <PageHeader
         eyebrow={`${KIND[condo.kind] || 'Condominio'}${condo.address ? `, ${condo.address}` : ''}`}
         title={condo.name}
         description={(
           <div className="mt-2 flex flex-wrap gap-1.5">
-            <BankBadge condo={condo} />
+            {admin ? null : <BankBadge condo={condo} />}
             <Badge variant="outline">Cuota {money(condo.default_fee_cents)}</Badge>
             {admin && condo.is_demo ? <Badge variant="brand" asChild><a href="/demo">Demo público</a></Badge> : null}
           </div>
@@ -447,15 +714,23 @@ function Dashboard(data) {
       >
         {periods.length ? (
           <form method="get">
-            <NativeSelect name="p" defaultValue={period?.id} data-autosubmit="" aria-label="Periodo" className="min-w-44">
+            <NativeSelect name="p" defaultValue={period?.id} data-autosubmit="" aria-label="Periodo" className="min-w-40">
               {periods.map((p) => <NativeSelectOption key={p.id} value={p.id}>{p.name}</NativeSelectOption>)}
             </NativeSelect>
           </form>
         ) : null}
+        {admin && period ? (
+          <Button variant="outline" className="noprint" data-post={`/admin/c/${condo.id}/p/${period.id}/push`} data-confirm="¿Enviar la notificación de cobro CoDi a todas las unidades pendientes con celular?">
+            <Send />Enviar cobro a pendientes
+          </Button>
+        ) : null}
+        {admin ? (
+          <form method="post" action={`/admin/c/${condo.id}/periodo`} className="noprint"><Button><CalendarPlus />Generar cobro de {nextKeyName}</Button></form>
+        ) : null}
       </PageHeader>
 
       {demo ? (
-        <Card className="border-primary/40 bg-primary/5">
+        <Card className="mb-6 border-primary/40 bg-primary/5">
           <CardHeader>
             <CardTitle className="text-lg">Paga una unidad y mira el tablero</CardTitle>
             <CardDescription className="max-w-2xl text-base">
@@ -472,45 +747,35 @@ function Dashboard(data) {
         </Card>
       ) : null}
 
-      {admin ? (
-        <Card className="noprint py-4">
-          <CardContent className="flex flex-wrap items-center justify-between gap-3 px-4">
-            <div className="flex flex-wrap gap-2">
-              <form method="post" action={`/admin/c/${condo.id}/periodo`}><Button><CalendarPlus />Generar cobro de {nextKeyName}</Button></form>
-              {period ? (
-                <Button variant="outline" data-post={`/admin/c/${condo.id}/p/${period.id}/push`} data-confirm="¿Enviar la notificación de cobro CoDi a todas las unidades pendientes con celular?">
-                  <Send />Enviar cobro push a pendientes
-                </Button>
-              ) : null}
-            </div>
-            <span className="text-sm text-muted-foreground">{unitsCount} unidades activas</span>
-          </CardContent>
-        </Card>
-      ) : null}
-
       {period ? (
         <div id="live" data-live-src={data.liveSrc}><DashboardLive {...data} /></div>
       ) : (
-        <Card className="mt-6">
+        <Card>
           <CardHeader>
             <CardTitle>Aún no hay cobros</CardTitle>
             <CardDescription>
               {unitsCount ? 'Genera el cobro del mes para crear el cargo de cada unidad.'
-                : <>Primero <a className="text-primary underline-offset-4 hover:underline" href={`/admin/c/${condo.id}/unidades`}>agrega las unidades</a>.</>}
+                : <>Primero <a className={link} href={`/admin/c/${condo.id}/unidades`}>agrega las unidades</a>.</>}
             </CardDescription>
           </CardHeader>
         </Card>
       )}
-    </Layout>
+    </>
   );
+  const bodyProps = { 'data-sse': `/events/condo/${condo.id}` };
+  return admin
+    ? <AdminLayout title={condo.name} condo={condo} on="dash" bodyProps={bodyProps}>{body}</AdminLayout>
+    : <Layout title={condo.name} wide bodyProps={bodyProps} nav={<><NavLink href="/">Inicio</NavLink><a href="/admin" className={btn('default', 'sm')}>Administradores</a></>}>{body}</Layout>;
 }
 
 // Unidades
 
 function UnitsPage({ condo, units, flash }) {
   return (
-    <Layout title={`Unidades de ${condo.name}`} wide nav={<AdminNav condo={condo} on="units" />}>
-      <PageHeader eyebrow={condo.name} title="Unidades" description="Cada unidad tiene su link privado para ver su saldo y pagar." />
+    <AdminLayout title={`Unidades de ${condo.name}`} condo={condo} on="units">
+      <PageHeader eyebrow={condo.name} title="Unidades" description="Cada unidad tiene su link privado para ver su saldo y pagar.">
+        <Badge variant="outline">{units.length} activas</Badge>
+      </PageHeader>
       <Flash ok={flash} />
       <Card className="py-0">
         {units.length ? (
@@ -529,9 +794,9 @@ function UnitsPage({ condo, units, flash }) {
                   <TableCell className="tabular-nums">{u.phone || <span className="text-muted-foreground">sin celular</span>}</TableCell>
                   <TableCell className="text-right tabular-nums">{money(u.fee_cents ?? condo.default_fee_cents)}</TableCell>
                   <TableCell className="text-right tabular-nums">
-                    {u.balance > 0 ? <span className="font-medium text-destructive">{money(u.balance)}</span>
-                      : u.balance < 0 ? <span className="text-success">a favor {money(-u.balance)}</span>
-                        : <span className="text-muted-foreground">al corriente</span>}
+                    {u.balance > 0 ? <Badge variant="warning">Debe {money(u.balance)}</Badge>
+                      : u.balance < 0 ? <Badge variant="success">A favor {money(-u.balance)}</Badge>
+                        : <Badge variant="success">Al corriente</Badge>}
                   </TableCell>
                   <TableCell>
                     <div className="flex justify-end gap-1.5">
@@ -545,7 +810,7 @@ function UnitsPage({ condo, units, flash }) {
               ))}
             </TableBody>
           </Table>
-        ) : <CardContent className="py-6 text-muted-foreground">Aún no hay unidades.</CardContent>}
+        ) : <CardContent className="py-6 text-muted-foreground">Aún no hay unidades. Agrégalas una por una o importa tu lista.</CardContent>}
       </Card>
 
       <div className="mt-4 grid items-start gap-4 md:grid-cols-2">
@@ -579,13 +844,13 @@ function UnitsPage({ condo, units, flash }) {
           </CardContent>
         </Card>
       </div>
-    </Layout>
+    </AdminLayout>
   );
 }
 
 function UnitDetail({ condo, unit, charges, payments, reminders = [], balance }) {
   return (
-    <Layout title={unit.label} nav={<AdminNav condo={condo} on="units" />}>
+    <AdminLayout title={unit.label} condo={condo} on="units">
       <a href={`/admin/c/${condo.id}/unidades`} className={btn('ghost', 'sm', '-ml-3 mb-3 text-muted-foreground')}><ChevronLeft />Unidades</a>
       <PageHeader title={unit.label} description={`${unit.resident_name || 'Sin residente'}, ${unit.phone ? `cel. ${unit.phone}` : 'sin celular'}`}>
         <a className={btn('outline')} href={`/r/${unit.token}`} target="_blank"><ExternalLink />Ver portal del residente</a>
@@ -593,7 +858,7 @@ function UnitDetail({ condo, unit, charges, payments, reminders = [], balance })
       </PageHeader>
       <div className="grid gap-4">
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          <Kpi label={balance < 0 ? `Saldo a favor ${money(-balance)}` : 'Saldo pendiente'} value={balance > 0 ? money(balance) : 'Al corriente'} />
+          <Kpi label={balance < 0 ? `Saldo a favor ${money(-balance)}` : 'Saldo pendiente'} value={balance > 0 ? money(balance) : 'Al corriente'} valueClass={balance > 0 ? 'text-warning' : 'text-success'} />
         </div>
         <Card className="pb-0">
           <CardHeader><CardTitle>Cargos</CardTitle></CardHeader>
@@ -658,13 +923,13 @@ function UnitDetail({ condo, unit, charges, payments, reminders = [], balance })
           </Card>
         ) : null}
       </div>
-    </Layout>
+    </AdminLayout>
   );
 }
 
 // Ajustes
 
-function Check({ name, checked, children }) {
+function Check2({ name, checked, children }) {
   return (
     <label className="flex items-center gap-2.5 text-sm font-medium">
       <input type="checkbox" name={name} value="1" defaultChecked={Boolean(checked)} className="size-4 rounded border-input accent-primary" />
@@ -677,7 +942,7 @@ function SettingsPage({ condo, flash, error, testClabe, counts }) {
   const s = BANK_STATUS[condo.bank_status];
   const back = `/admin/c/${condo.id}/ajustes`;
   return (
-    <Layout title={`Ajustes de ${condo.name}`} nav={<AdminNav condo={condo} on="settings" />}>
+    <AdminLayout title={`Ajustes de ${condo.name}`} condo={condo} on="settings">
       <PageHeader eyebrow={condo.name} title="Ajustes" />
       <Flash ok={flash} error={error} />
       <div className="grid gap-6">
@@ -715,12 +980,12 @@ function SettingsPage({ condo, flash, error, testClabe, counts }) {
           {condo.sample ? null : (
             <CardContent>
               <form method="post" action={`/admin/c/${condo.id}/recordatorios`} className="grid gap-4">
-                <Check name="reminders_on" checked={condo.reminders_on}>Mandar recordatorios automáticos</Check>
+                <Check2 name="reminders_on" checked={condo.reminders_on}>Mandar recordatorios automáticos</Check2>
                 <div className="grid gap-4 sm:grid-cols-2">
                   <Field id="r-before" label="Días antes de vencer (0 = no)"><Input id="r-before" name="remind_before_days" type="number" min="0" max="15" defaultValue={condo.remind_before_days} /></Field>
                   <Field id="r-after" label="Después de vencer, cada (días, 0 = no)"><Input id="r-after" name="remind_after_days" type="number" min="0" max="15" defaultValue={condo.remind_after_days} /></Field>
                 </div>
-                <Check name="remind_on_due" checked={condo.remind_on_due}>También el día que vence (día {condo.due_day})</Check>
+                <Check2 name="remind_on_due" checked={condo.remind_on_due}>También el día que vence (día {condo.due_day})</Check2>
                 <div><Button>Guardar recordatorios</Button></div>
               </form>
             </CardContent>
@@ -749,7 +1014,7 @@ function SettingsPage({ condo, flash, error, testClabe, counts }) {
               <Alert><Landmark /><AlertDescription>Este condominio todavía no tiene CLABE propia. Mientras tanto, los pagos llegan a la cuenta que diste de alta en pey.</AlertDescription></Alert>
             )}
             <div className="grid items-start gap-4 md:grid-cols-2">
-              <Card className="shadow-none">
+              <Card className="bg-muted/40 shadow-none">
                 <CardHeader>
                   <CardTitle>Probar hoy mismo</CardTitle>
                   <CardDescription>
@@ -761,7 +1026,7 @@ function SettingsPage({ condo, flash, error, testClabe, counts }) {
                   <form method="post" action={`/admin/c/${condo.id}/banco/prueba`}><Button variant="outline">Usar CLABE de prueba de pey</Button></form>
                 </CardFooter>
               </Card>
-              <Card className="shadow-none">
+              <Card className="bg-muted/40 shadow-none">
                 <CardHeader><CardTitle>CLABE del condominio</CardTitle></CardHeader>
                 <CardContent>
                   <form method="post" action={`/admin/c/${condo.id}/banco`} className="grid gap-4">
@@ -789,7 +1054,7 @@ function SettingsPage({ condo, flash, error, testClabe, counts }) {
           <CardHeader>
             <CardTitle>Demo público</CardTitle>
             <CardDescription>
-              La página <a className="text-primary underline-offset-4 hover:underline" href="/demo">/demo</a> muestra el tablero de un condominio para que cualquiera pruebe un cobro real. Solo puede haber uno a la vez.
+              La página <a className={link} href="/demo">/demo</a> muestra el tablero de un condominio para que cualquiera pruebe un cobro real. Solo puede haber uno a la vez.
             </CardDescription>
           </CardHeader>
           <CardContent className="grid gap-4">
@@ -823,15 +1088,35 @@ function SettingsPage({ condo, flash, error, testClabe, counts }) {
           </CardContent>
         </Card>
       </div>
-    </Layout>
+    </AdminLayout>
   );
 }
 
 // Portal del residente
 
+function dueHint(iso) {
+  const days = Math.round((new Date(`${iso}T12:00:00Z`) - new Date(`${todayMx()}T12:00:00Z`)) / 86400000);
+  if (days > 1) return `Vence el ${dateLong(iso)}, en ${days} días.`;
+  if (days === 1) return `Vence mañana, ${dateLong(iso)}.`;
+  if (days === 0) return 'Vence hoy.';
+  return `Venció el ${dateLong(iso)}.`;
+}
+
+function PayTabs({ id }) {
+  const tabs = [['push', 'A mi banco'], ['qr', 'Código QR'], ['link', 'Link']];
+  return (
+    <div className={cn(segList, 'mt-1 grid w-full grid-cols-3')} role="tablist" aria-label="Forma de pago" data-tabs="">
+      {tabs.map(([k, l], i) => (
+        <button key={k} type="button" role="tab" className={segItem} aria-selected={i === 0 ? 'true' : 'false'} aria-controls={`p-${k}-${id}`} data-tab={k}>{l}</button>
+      ))}
+    </div>
+  );
+}
+
 function Portal({ unit, condo, charges, payments, balance, qrs, demo, justPaid, confirming }) {
   const payable = charges.filter((c) => c.status !== 'paid' && !c.is_sample);
   const legacy = charges.filter((c) => c.status !== 'paid' && c.is_sample);
+  const greeting = !demo && unit.resident_name ? `Hola, ${firstName(unit.resident_name)}` : 'Tu mantenimiento';
   return (
     <Layout
       title={`${unit.label}, ${condo.name}`}
@@ -839,9 +1124,12 @@ function Portal({ unit, condo, charges, payments, balance, qrs, demo, justPaid, 
       bodyProps={{ 'data-sse': `/events/unit/${unit.token}`, 'data-portal': '1' }}
     >
       <div className="mx-auto grid max-w-md gap-4">
-        <div>
-          <p className="text-sm text-muted-foreground">{condo.name}</p>
-          <h1 className="text-3xl font-semibold tracking-tight">{unit.label}</h1>
+        <div className="rounded-xl bg-brown p-6 text-brown-foreground">
+          <div className="flex items-center justify-between gap-3 text-sm">
+            <span className="truncate opacity-80">{condo.name}</span>
+            <span className="shrink-0 rounded-md bg-white/12 px-2 py-0.5 font-semibold">{unit.label}</span>
+          </div>
+          <h1 className="mt-3 text-3xl font-semibold tracking-tight">{greeting}</h1>
         </div>
         {demo ? <Alert variant="brand"><Smartphone /><AlertDescription>Así ve su portal cada residente. El cobro es real y lo pagas con CoDi desde tu banco.</AlertDescription></Alert> : null}
         {confirming ? <Alert variant="warning"><RefreshCw /><AlertDescription>Estamos confirmando tu pago con el banco. Esta página se actualiza sola en cuanto llegue.</AlertDescription></Alert> : null}
@@ -857,35 +1145,54 @@ function Portal({ unit, condo, charges, payments, balance, qrs, demo, justPaid, 
         ) : null}
 
         {payable.length ? payable.map((c) => (
-          <Card key={c.id} data-charge={c.id}>
+          <Card key={c.id} data-charge={c.id} className={justPaid ? '' : 'shadow-md'}>
             <CardHeader>
               <CardDescription>Mantenimiento {c.period_name.toLowerCase()}</CardDescription>
               <CardTitle className="text-4xl font-semibold tracking-tight tabular-nums">{money(c.amount_cents - c.paid_cents)}</CardTitle>
               <CardAction><StatusBadge status={c.status} /></CardAction>
-              <p className="text-sm text-muted-foreground">Vence el {dateLong(c.due_date)}.{c.paid_cents ? ` Ya pagaste ${money(c.paid_cents)}.` : ''}</p>
+              <p className="text-sm text-muted-foreground">{dueHint(c.due_date)}{c.paid_cents ? ` Ya pagaste ${money(c.paid_cents)}.` : ''}</p>
             </CardHeader>
-            <CardContent>
-              <h3 className="font-medium">Recibe el cobro en tu celular</h3>
-              <p className="mb-3 text-sm text-muted-foreground">Te llega una notificación CoDi en la app de tu banco. Solo la aceptas.</p>
-              <form className="flex flex-wrap gap-2" data-push={`/r/${unit.token}/push/${c.id}`}>
-                <Input name="phone" inputMode="numeric" maxLength={10} pattern="[0-9]{10}" placeholder="Celular a 10 dígitos" defaultValue={demo ? '' : unit.phone || ''} required aria-label="Celular" className="min-w-40 flex-1" />
-                <Button><Send />Enviar cobro</Button>
-              </form>
-
-              <OrDivider>o escanea con la app de tu banco</OrDivider>
-              {qrs[c.id]
-                ? <div className="qr mx-auto w-full max-w-64 rounded-xl border bg-white p-3" aria-label="Código QR CoDi" dangerouslySetInnerHTML={{ __html: qrs[c.id] }} />
-                : <Alert variant="destructive"><TriangleAlert /><AlertDescription>No se pudo generar el QR. Intenta de nuevo en un momento.</AlertDescription></Alert>}
-              <p className="mt-3 text-center text-xs text-muted-foreground">Busca “CoDi” o “Cobrar/Pagar con QR” en tu app bancaria.</p>
-
-              <OrDivider>o desde una página de pago</OrDivider>
-              <Button variant="outline" className="w-full" data-link={`/r/${unit.token}/link/${c.id}`}><ExternalLink />Abrir link de pago</Button>
-              <p className="mt-2 text-center text-xs text-muted-foreground">Para pagar desde otro dispositivo o compartirlo con quien te ayuda a pagar.</p>
+            <CardContent className="grid gap-4">
+              <PayTabs id={c.id} />
+              <div className="grid gap-3" role="tabpanel" id={`p-push-${c.id}`} data-panel="push">
+                <div>
+                  <h3 className="font-medium">Recibe el cobro en tu celular</h3>
+                  <p className="text-sm text-muted-foreground">Te llega una notificación CoDi en la app de tu banco. Solo la aceptas.</p>
+                </div>
+                <form className="grid gap-3" data-push={`/r/${unit.token}/push/${c.id}`}>
+                  <Input name="phone" inputMode="numeric" maxLength={10} pattern="[0-9]{10}" placeholder="Celular a 10 dígitos" defaultValue={demo ? '' : unit.phone || ''} required aria-label="Celular a 10 dígitos" className="h-10" />
+                  <Button size="lg" className="w-full"><Send />Enviarme el cobro</Button>
+                  <div data-waiting="" hidden>
+                    <Alert variant="brand"><LoaderCircle className="animate-spin" /><AlertDescription className="font-medium">Abre la app de tu banco y acepta el cobro. Esta página se actualiza sola.</AlertDescription></Alert>
+                  </div>
+                </form>
+              </div>
+              <div className="grid gap-3" role="tabpanel" id={`p-qr-${c.id}`} data-panel="qr" data-hidden="">
+                <OrDivider className="no-js-only my-0">o escanea con la app de tu banco</OrDivider>
+                {qrs[c.id]
+                  ? <div className="qr mx-auto w-full max-w-64 rounded-xl border bg-white p-3" aria-label="Código QR CoDi" dangerouslySetInnerHTML={{ __html: qrs[c.id] }} />
+                  : <Alert variant="destructive"><TriangleAlert /><AlertDescription>No se pudo generar el QR. Intenta de nuevo en un momento.</AlertDescription></Alert>}
+                <p className="text-center text-xs text-muted-foreground">Abre tu app bancaria, busca “CoDi” o “Pagar con QR” y escanéalo.</p>
+                <Button variant="outline" className="w-full" data-post={`/r/${unit.token}/verificar/${c.id}`}><RefreshCw />Ya pagué, verificar</Button>
+              </div>
+              <div className="grid gap-3" role="tabpanel" id={`p-link-${c.id}`} data-panel="link" data-hidden="">
+                <OrDivider className="no-js-only my-0">o desde una página de pago</OrDivider>
+                <p className="text-sm text-muted-foreground">Para pagar desde otro dispositivo, con tarjeta, o mandárselo a quien te ayuda a pagar.</p>
+                <Button size="lg" className="w-full" data-link={`/r/${unit.token}/link/${c.id}`}><ExternalLink />Abrir link de pago</Button>
+                {demo ? null : (
+                  <a className={btn('outline', 'default', 'w-full')} target="_blank" rel="noopener"
+                    href={`https://wa.me/?text=${encodeURIComponent(`Mantenimiento de ${unit.label} en ${condo.name}. Aquí puedes ver el saldo y pagarlo: ${portalUrl(unit.token)}`)}`}>
+                    <MessageCircle />Compartir por WhatsApp
+                  </a>
+                )}
+                <Button variant="outline" className="w-full" data-post={`/r/${unit.token}/verificar/${c.id}`}><RefreshCw />Ya pagué, verificar</Button>
+              </div>
             </CardContent>
-            <CardFooter className="flex-col gap-2 border-t">
-              <Button variant="secondary" className="w-full" data-post={`/r/${unit.token}/verificar/${c.id}`}><RefreshCw />Ya pagué, verificar</Button>
-              {config.peyMock ? <Button variant="ghost" className="w-full" data-post={`/dev/simulate/${c.id}`}>Simular pago (modo simulado)</Button> : null}
-            </CardFooter>
+            {config.peyMock ? (
+              <CardFooter className="border-t">
+                <Button variant="ghost" className="w-full" data-post={`/dev/simulate/${c.id}`}>Simular pago (modo simulado)</Button>
+              </CardFooter>
+            ) : null}
           </Card>
         )) : !justPaid ? (
           <Card className="text-center">
@@ -913,7 +1220,7 @@ function Portal({ unit, condo, charges, payments, balance, qrs, demo, justPaid, 
             {payments.length ? (
               <Feed>
                 {payments.map((p) => (
-                  <FeedItem key={p.id} title={p.period_name || 'Pago'} meta={dateTime(p.date_paid)}>
+                  <FeedItem key={p.id} title={p.period_name || 'Pago'} meta={`${methodLabel(p.method)}, ${dateTime(p.date_paid)}`}>
                     <div className="flex items-center gap-2">
                       <b className="font-semibold">{money(p.amount_cents)}</b>
                       <a className={btn('outline', 'sm')} href={`/r/${unit.token}/recibo/${p.id}`}>Recibo</a>
@@ -924,7 +1231,7 @@ function Portal({ unit, condo, charges, payments, balance, qrs, demo, justPaid, 
             ) : <p className="text-sm text-muted-foreground">Aún no hay pagos.</p>}
           </CardContent>
         </Card>
-        <p className="mt-2 text-center text-xs text-muted-foreground">Pagas con CoDi® desde la app de tu banco, sin comisiones. Los cobros los procesa pey.</p>
+        <p className="mt-2 text-center text-xs text-muted-foreground">Pagas con CoDi® desde la app de tu banco, sin comisiones. El dinero llega directo a la cuenta del condominio.</p>
       </div>
     </Layout>
   );
@@ -968,21 +1275,21 @@ function ReceiptPage({ unit, condo, payment }) {
   );
 }
 
-function MockLinkPage({ link }) {
+function MockLinkPage({ link: l }) {
   return (
     <Layout title="Link de pago (simulado)">
       <Card className="mx-auto max-w-sm">
         <CardHeader>
           <CardDescription>Página de pago simulada. En producción esta página es de pey.</CardDescription>
-          <CardTitle className="text-2xl">Pagar {money(Math.round(link.amount * 100))}</CardTitle>
+          <CardTitle className="text-2xl">Pagar {money(Math.round(l.amount * 100))}</CardTitle>
         </CardHeader>
         <CardContent>
-          <form method="post" action={`/dev/link/${link.id}/pagar`} className="grid gap-2">
-            <Button className="w-full" name="method" value="CODI">Pagar con CoDi</Button>
-            <Button variant="outline" className="w-full" name="method" value="CARD">Pagar con tarjeta</Button>
+          <form method="post" action={`/dev/link/${l.id}/pagar`} className="grid gap-2">
+            <Button size="lg" className="w-full" name="method" value="CODI">Pagar con CoDi</Button>
+            <Button size="lg" variant="outline" className="w-full" name="method" value="CARD">Pagar con tarjeta</Button>
           </form>
         </CardContent>
-        <CardFooter><a className={btn('link', 'sm', 'px-0')} href={link.backUrl}>Regresar</a></CardFooter>
+        <CardFooter><a className={btn('link', 'sm', 'px-0')} href={l.backUrl}>Regresar</a></CardFooter>
       </Card>
     </Layout>
   );
@@ -1008,6 +1315,6 @@ export const unitDetail = (props) => page(<UnitDetail {...props} />);
 export const settingsPage = (props) => page(<SettingsPage {...props} />);
 export const portal = (props) => page(<Portal {...props} />);
 export const receipt = (props) => page(<ReceiptPage {...props} />);
-export const mockLinkPage = (link) => page(<MockLinkPage link={link} />);
-export const noDemo = () => page(<Layout title="Demo"><Message title="No hay demo por ahora" text="Vuelve más tarde o escríbenos para verlo funcionando." /></Layout>);
+export const mockLinkPage = (l) => page(<MockLinkPage link={l} />);
+export const noDemo = () => page(<Layout title="Demo" nav={<PublicNav />}><Message title="No hay demo por ahora" text="Vuelve más tarde o escríbenos para verlo funcionando." /></Layout>);
 export const notFound = () => page(<Layout title="No encontrado"><Message title="No encontrado" text="El link no existe o ya no está disponible." /></Layout>);

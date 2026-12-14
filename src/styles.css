@@ -147,3 +147,102 @@
     background: #fff;
   }
 }
+
+/* Pestañas sin JavaScript: se muestran todos los paneles */
+.js [data-panel][data-hidden],
+.js .no-js-only {
+  display: none;
+}
+.no-js [data-tabs] {
+  display: none;
+}
+
+/* Portada: animación del hero (app.js cambia data-step) */
+.hero-art .hero-notif,
+.hero-art .hero-done,
+.hero-art .hero-toast,
+.hero-art .p-after {
+  display: none;
+}
+.hero-art:is([data-step="1"], [data-step="2"]) .hero-notif {
+  display: grid;
+  @apply animate-in fade-in slide-in-from-top-3 duration-500;
+}
+.hero-art[data-step="2"] .hero-notif {
+  animation: none;
+}
+.hero-art[data-step="2"] .hero-pay {
+  transform: scale(0.93);
+  filter: brightness(0.88);
+}
+.hero-art:is([data-step="3"], [data-step="4"], [data-step="5"], [data-step="6"]) .hero-done {
+  display: block;
+}
+.hero-art[data-step="3"] .hero-done {
+  @apply animate-in fade-in zoom-in-75 duration-500;
+}
+.hero-art:is([data-step="3"], [data-step="4"], [data-step="5"]) .hero-toast {
+  display: block;
+}
+.hero-art[data-step="3"] .hero-toast {
+  @apply animate-in fade-in slide-in-from-top-3 duration-500;
+}
+.hero-art:is([data-step="3"], [data-step="4"], [data-step="5"], [data-step="6"]) .p-after {
+  display: inline;
+}
+.hero-art:is([data-step="3"], [data-step="4"], [data-step="5"], [data-step="6"]) .p-before {
+  display: none;
+}
+.hero-art:is([data-step="3"], [data-step="4"], [data-step="5"], [data-step="6"]) .hero-bar {
+  width: 75% !important;
+}
+.hero-art:is([data-step="3"], [data-step="4"], [data-step="5"], [data-step="6"]) .hero-target {
+  @apply bg-success/15 text-success;
+}
+.hero-art[data-step="3"] .hero-target {
+  animation: tile-flash 1.4s ease;
+}
+.hero-float {
+  animation: hero-float 6s ease-in-out infinite;
+}
+@keyframes hero-float {
+  50% { transform: translateY(-8px); }
+}
+
+/* Portada: mini demos de "Cómo funciona" (app.js agrega la clase on) */
+.gen-cells i.on {
+  @apply border-solid border-warning bg-warning/15 animate-in zoom-in-75 duration-300;
+}
+.demo-seg span.on {
+  @apply bg-foreground text-background;
+}
+.mpanel,
+.mfeed li,
+.mmsg {
+  display: none;
+}
+.mpanel.on,
+.mmsg.on {
+  display: block;
+  @apply animate-in fade-in slide-in-from-bottom-2 duration-500;
+}
+.mfeed li.on {
+  display: flex;
+  @apply animate-in fade-in slide-in-from-top-2 duration-500;
+}
+.mdays span::before {
+  content: "";
+  @apply size-4 rounded-full border-2 border-input bg-card transition-all;
+}
+.mdays span.past::before {
+  @apply border-primary/40 bg-primary/40;
+}
+.mdays span.on::before {
+  @apply border-primary bg-primary ring-4 ring-primary/20;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-float {
+    animation: none;
+  }
+}
