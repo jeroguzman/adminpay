@@ -6,6 +6,15 @@ import { config } from './config.js';
 
 fs.mkdirSync(path.dirname(path.resolve(config.dbPath)), { recursive: true });
 
+// Cambio de nombre: si la base todavía tiene el nombre anterior, se renombra junto con sus archivos -wal y -shm.
+const legacyPath = path.join(path.dirname(config.dbPath), 'vecinpago.db');
+if (path.basename(config.dbPath) === 'adminpay.db' && !fs.existsSync(config.dbPath) && fs.existsSync(legacyPath)) {
+  for (const ext of ['', '-wal', '-shm']) {
+    if (fs.existsSync(legacyPath + ext)) fs.renameSync(legacyPath + ext, config.dbPath + ext);
+  }
+  console.log(`Base de datos renombrada a ${config.dbPath}`);
+}
+
 export const db = new DatabaseSync(config.dbPath);
 db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;');
 

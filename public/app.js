@@ -36,7 +36,7 @@
     live.innerHTML = await res.text();
     if (flashUnit) {
       const tile = live.querySelector(`[data-unit="${flashUnit}"]`);
-      if (tile) { tile.classList.add('flash'); tile.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
+      if (tile) { tile.classList.add('tile-flash'); tile.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
     }
   }
 
@@ -108,11 +108,17 @@
       }
       return;
     }
+    if (e.target.closest('[data-print]')) { window.print(); return; }
     const copy = e.target.closest('[data-copy]');
     if (copy) {
       try { await navigator.clipboard.writeText(copy.dataset.copy); toast('Link copiado'); }
       catch { prompt('Copia el link:', copy.dataset.copy); }
     }
+  });
+
+  // Selector de periodo: cambia de página al elegir otro.
+  document.addEventListener('change', (e) => {
+    if (e.target.matches('[data-autosubmit]')) e.target.form.submit();
   });
 
   document.addEventListener('submit', async (e) => {

@@ -11,7 +11,7 @@ export const config = {
   port: Number(env.PORT || 3000),
   // URL pública del despliegue (se usa en links de WhatsApp y en el portal).
   baseUrl: (env.BASE_URL || `http://localhost:${env.PORT || 3000}`).replace(/\/$/, ''),
-  dbPath: env.DATABASE_PATH || './data/vecinpago.db',
+  dbPath: env.DATABASE_PATH || './data/adminpay.db',
 
   peyApiKey: env.PEY_API_KEY || '',
   peyBaseUrl: (env.PEY_BASE_URL || 'https://api.pey.mx').replace(/\/$/, ''),

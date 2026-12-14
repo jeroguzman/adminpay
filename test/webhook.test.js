@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import fs from 'node:fs';
 
-const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vecinpago-test-'));
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'adminpay-test-'));
 process.env.DATABASE_PATH = path.join(dir, 'test.db');
 process.env.PEY_MOCK = '1';
 
@@ -57,7 +57,7 @@ test('concilia por metadata y no duplica el mismo transactionId', () => {
   const { charge } = setupCondo();
   const evt = {
     type: 'codi.pn.payment_received', transactionId: 'TX-1', amount: 1500, datePaid: 1790724758,
-    metadata: { trackingKey: 'ABC', externalMetadata: { app: 'vecinpago', chargeId: String(charge.id) } },
+    metadata: { trackingKey: 'ABC', externalMetadata: { app: 'adminpay', chargeId: String(charge.id) } },
   };
   const r1 = billing.applyPaymentEvent(evt);
   assert.equal(r1.ctx.id, charge.id);

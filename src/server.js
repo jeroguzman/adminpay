@@ -10,7 +10,7 @@ import { reconcileCharge, startReconciler } from './reconcile.js';
 import { startReminders, reminderOutlook } from './reminders.js';
 import * as pey from './pey.js';
 import { seedDemo, ensureDemoPool, demoCondo, setDemo, clearDemo } from './demo.js';
-import * as views from './views/pages.js';
+import * as views from './views/pages.jsx';
 
 const app = express();
 app.set('trust proxy', true);
@@ -72,7 +72,7 @@ app.use(express.urlencoded({ extended: false, limit: '500kb' }));
 app.use(express.static(path.resolve('public'), { maxAge: isProd ? '1h' : 0 }));
 
 // Sesión de administración
-const COOKIE = 'vecinpago_admin';
+const COOKIE = 'adminpay_admin';
 const adminSig = () => crypto.createHmac('sha256', config.sessionSecret).update(`admin:${config.adminPassword}`).digest('base64url');
 const cookies = (req) => Object.fromEntries((req.headers.cookie || '').split(';').map((c) => c.trim().split('=').map(decodeURIComponent)).filter((p) => p[0]));
 const isAdmin = (req) => {
@@ -441,7 +441,7 @@ app.post('/dev/simulate/:chargeId', (req, res) => {
     transactionId: crypto.randomBytes(13).toString('hex').toUpperCase(),
     amount: (c.amount_cents - c.paid_cents) / 100,
     codiQrId: c.qr_id, concept: c.concept, numRef: c.num_ref, datePaid: Math.floor(Date.now() / 1000),
-    metadata: { trackingKey: `SIM${Date.now()}`, externalMetadata: { app: 'vecinpago', chargeId: String(c.id) } },
+    metadata: { trackingKey: `SIM${Date.now()}`, externalMetadata: { app: 'adminpay', chargeId: String(c.id) } },
   });
   billing.emitPayment(r);
   res.json({ ok: true, message: 'Pago simulado' });
@@ -487,7 +487,7 @@ if (!q.one('SELECT count(*) AS n FROM condos').n) seedDemo();
 startReconciler();
 startReminders();
 app.listen(config.port, () => {
-  console.log(`VecinPago en ${config.baseUrl} (${config.peyMock ? 'modo simulado' : 'producción'})`);
+  console.log(`AdminPay en ${config.baseUrl} (${config.peyMock ? 'modo simulado' : 'producción'})`);
   if (config.adminPassword === 'admin') console.warn('Aviso: ADMIN_PASSWORD no configurado: la contraseña es "admin"');
   const d = demoCondo();
   if (d) console.log(`Demo: ${config.baseUrl}/demo`);

@@ -14,6 +14,10 @@ export function mxNow(date = new Date()) {
   return { day: mx.toISOString().slice(0, 10), hour: mx.getUTCHours() };
 }
 
+// Etiqueta que va en la metadata de cada cobro. Se aceptan también los cobros creados con el nombre anterior.
+export const APP = 'adminpay';
+const APPS = [APP, 'vecinpago'];
+
 export const TEST_CLABE = { clabe: '012180015826225713', name: 'Ramón Orraca Lascurain' };
 
 const MONTHS = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto',
@@ -84,7 +88,7 @@ export function chargeContext(chargeId) {
 }
 
 const remaining = (c) => Math.max(0, c.amount_cents - c.paid_cents);
-const metaFor = (c) => ({ app: 'vecinpago', chargeId: String(c.id), unitId: String(c.unit_id), period: c.period_key });
+const metaFor = (c) => ({ app: APP, chargeId: String(c.id), unitId: String(c.unit_id), period: c.period_key });
 const bankFor = (c) => (c.bank_account_id && c.bank_status === 'ACTIVE' ? c.bank_account_id : undefined);
 
 /**
@@ -170,7 +174,7 @@ export function applyPaymentEvent(evt) {
 
     // 1) metadata.chargeId  2) transactionId de la push  3) IDC del QR  4) link de pago
     let charge = null;
-    if (meta.app === 'vecinpago' && meta.chargeId) charge = q.one('SELECT * FROM charges WHERE id = ?', Number(meta.chargeId));
+    if (APPS.includes(meta.app) && meta.chargeId) charge = q.one('SELECT * FROM charges WHERE id = ?', Number(meta.chargeId));
     if (!charge && evt.paymentLinkId) {
       const cl = q.one('SELECT charge_id FROM charge_links WHERE link_id = ?', evt.paymentLinkId);
       if (cl) charge = q.one('SELECT * FROM charges WHERE id = ?', cl.charge_id);

@@ -1,0 +1,149 @@
+@import "tailwindcss" source(none);
+@import "tw-animate-css";
+
+@source "./";
+@source "../public/app.js";
+
+@custom-variant dark (@media (prefers-color-scheme: dark));
+
+:root {
+  --radius: 0.65rem;
+  --background: oklch(0.992 0.004 75);
+  --foreground: oklch(0.235 0.028 50);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.235 0.028 50);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.235 0.028 50);
+  --primary: oklch(0.62 0.2 42);
+  --primary-foreground: oklch(0.985 0.012 70);
+  --secondary: oklch(0.962 0.012 70);
+  --secondary-foreground: oklch(0.3 0.035 50);
+  --muted: oklch(0.962 0.012 70);
+  --muted-foreground: oklch(0.52 0.03 55);
+  --accent: oklch(0.955 0.02 65);
+  --accent-foreground: oklch(0.3 0.035 50);
+  --destructive: oklch(0.577 0.215 27);
+  --border: oklch(0.91 0.014 65);
+  --input: oklch(0.89 0.016 65);
+  --ring: oklch(0.72 0.16 50);
+  --success: oklch(0.52 0.13 150);
+  --warning: oklch(0.6 0.13 75);
+  --brown: oklch(0.32 0.045 48);
+  --brown-foreground: oklch(0.95 0.02 70);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: oklch(0.17 0.012 50);
+    --foreground: oklch(0.95 0.012 70);
+    --card: oklch(0.21 0.014 50);
+    --card-foreground: oklch(0.95 0.012 70);
+    --popover: oklch(0.21 0.014 50);
+    --popover-foreground: oklch(0.95 0.012 70);
+    --primary: oklch(0.72 0.18 50);
+    --primary-foreground: oklch(0.2 0.04 45);
+    --secondary: oklch(0.27 0.016 50);
+    --secondary-foreground: oklch(0.95 0.012 70);
+    --muted: oklch(0.27 0.016 50);
+    --muted-foreground: oklch(0.72 0.022 60);
+    --accent: oklch(0.29 0.02 50);
+    --accent-foreground: oklch(0.95 0.012 70);
+    --destructive: oklch(0.7 0.19 22);
+    --border: oklch(1 0 0 / 10%);
+    --input: oklch(1 0 0 / 15%);
+    --ring: oklch(0.6 0.12 50);
+    --success: oklch(0.76 0.15 150);
+    --warning: oklch(0.82 0.14 80);
+    --brown: oklch(0.25 0.03 48);
+    --brown-foreground: oklch(0.95 0.02 70);
+  }
+}
+
+@theme inline {
+  --font-sans: "Geist", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "Geist Mono", ui-monospace, Menlo, monospace;
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-brown: var(--brown);
+  --color-brown-foreground: var(--brown-foreground);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    @apply bg-background text-foreground antialiased;
+  }
+}
+
+/* Tablero: animación cuando entra un pago */
+.tile-flash {
+  animation: tile-flash 1.6s ease;
+}
+@keyframes tile-flash {
+  0% { transform: scale(1); box-shadow: 0 0 0 0 var(--success); }
+  30% { transform: scale(1.06); box-shadow: 0 0 0 6px color-mix(in oklch, var(--success) 25%, transparent); }
+  100% { transform: scale(1); box-shadow: none; }
+}
+
+.qr svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+/* Avisos (los crea public/app.js) */
+#toasts {
+  @apply pointer-events-none fixed inset-x-4 bottom-4 z-50 flex flex-col items-end gap-2;
+}
+.toast {
+  @apply pointer-events-auto flex w-full max-w-sm items-center gap-2 rounded-lg border bg-popover px-4 py-3 text-sm font-medium text-popover-foreground shadow-lg animate-in fade-in slide-in-from-bottom-2;
+}
+.toast::before {
+  content: "";
+  @apply size-2 shrink-0 rounded-full bg-muted-foreground;
+}
+.toast.ok::before {
+  @apply bg-success;
+}
+.toast.err {
+  @apply text-destructive;
+}
+.toast.err::before {
+  @apply bg-destructive;
+}
+
+@media print {
+  .noprint, #toasts, header {
+    display: none !important;
+  }
+  body {
+    background: #fff;
+  }
+}

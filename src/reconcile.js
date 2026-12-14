@@ -30,7 +30,7 @@ export async function reconcileCharge(chargeId) {
       const t = await pey.getTransaction(p.transaction_id);
       if (t?.status === 'PAID') {
         const r = applyPaymentEvent(toEvent(t, 'codi.pn.payment_received', {
-          metadata: { ...(t.metadata || {}), externalMetadata: { ...(t.metadata?.externalMetadata || {}), app: 'vecinpago', chargeId: String(chargeId) } },
+          metadata: { ...(t.metadata || {}), externalMetadata: { ...(t.metadata?.externalMetadata || {}), app: 'adminpay', chargeId: String(chargeId) } },
         }));
         if (r) { emitPayment(r); added++; }
       }

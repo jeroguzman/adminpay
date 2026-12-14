@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import fs from 'node:fs';
 
-const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vecinpago-test-'));
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'adminpay-test-'));
 process.env.DATABASE_PATH = path.join(dir, 'test.db');
 process.env.PEY_MOCK = '1';
 
@@ -70,7 +70,7 @@ test('respeta el horario de 9:00 a 20:00 (hora del centro)', async () => {
 test('no manda a cuotas pagadas, sin celular, del ejemplo o con recordatorios apagados', async () => {
   const paid = setup();
   billing.applyPaymentEvent({ type: 'codi.pn.payment_received', transactionId: `TX-${Math.random()}`, amount: 1500,
-    metadata: { externalMetadata: { app: 'vecinpago', chargeId: String(paid.charge.id) } } });
+    metadata: { externalMetadata: { app: 'adminpay', chargeId: String(paid.charge.id) } } });
   const noPhone = setup({ phone: '' });
   const sample = setup({ sample: 1 });
   const off = setup({ remindersOn: 0 });
@@ -97,7 +97,7 @@ test('link de pago: se reutiliza y se actualiza cuando cambia el saldo', async (
   const url1 = await billing.ensurePaymentLink(charge.id);
   assert.equal(await billing.ensurePaymentLink(charge.id), url1, 'mismo saldo, mismo link');
   billing.applyPaymentEvent({ type: 'codi.pn.payment_received', transactionId: `TX-${Math.random()}`, amount: 500,
-    metadata: { externalMetadata: { app: 'vecinpago', chargeId: String(charge.id) } } });
+    metadata: { externalMetadata: { app: 'adminpay', chargeId: String(charge.id) } } });
   assert.equal(await billing.ensurePaymentLink(charge.id), url1, 'sigue PENDING: se actualiza el monto');
   assert.equal(q.one('SELECT amount_cents FROM charge_links WHERE charge_id = ?', charge.id).amount_cents, 100000);
 });

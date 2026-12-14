@@ -1,10 +1,10 @@
-# VecinPago
+# AdminPay
 
 Cobro de cuotas de mantenimiento para condominios, privadas y edificios de departamentos, con CoDi a través de la API de pey.
 
 Cada mes la administración genera el cobro y a cada unidad le llega una solicitud de cobro CoDi en la app de su banco. También puede pagar con el QR de su portal. El dinero entra a la CLABE del condominio y el webhook de pey marca la unidad como pagada; el tablero se actualiza en vivo y el residente se queda con su recibo y la clave de rastreo.
 
-CoDi® es una marca de Banco de México. VecinPago no es un producto de pey ni de Banxico.
+CoDi® es una marca de Banco de México. AdminPay no es un producto de pey ni de Banxico.
 
 ## Cómo usa la API de pey
 
@@ -27,6 +27,10 @@ Si un residente paga una parte, el cargo queda como parcial y su QR se vuelve a 
 
 Cada condominio elige cuántos días antes del vencimiento, si el mismo día y cada cuántos días después se vuelve a mandar la push a quien no ha pagado. Un proceso revisa cada 15 minutos; solo envía entre 9:00 y 20:00 (hora del centro), una vez al día por cuota, hasta 6 veces y hasta un mes después del vencimiento. Si la administración mandó el cobro a mano en las últimas 12 horas, ese día no se repite.
 
+## Interfaz
+
+Las páginas son componentes de React con [shadcn/ui](https://ui.shadcn.com) y Tailwind CSS, renderizados en el servidor: el navegador recibe HTML listo y un script pequeño para los avisos en vivo, así que el portal del residente abre rápido en cualquier celular. Los componentes están en `src/components/ui` (se agregan con `npx shadcn@latest add <componente>`) y el tema naranja y café en `src/styles.css`.
+
 ## Correr en local
 
 Necesita Node 22.13 o más nuevo (usa `node:sqlite`).
@@ -36,8 +40,10 @@ npm install
 ```
 
 ```bash
-npm start
+npm run dev
 ```
+
+`npm run dev` compila y reinicia al guardar. Para producción: `npm run build` y luego `npm start`.
 
 Sin `PEY_API_KEY` la app corre en modo simulado: no llama a pey y agrega un botón para simular pagos. Abre http://localhost:3000/demo. La contraseña de administración por defecto es `admin`.
 
@@ -56,7 +62,7 @@ Cada condominio puede registrar su propia CLABE desde Ajustes. Banxico tarda has
 
 ## Despliegue
 
-El `Dockerfile` guarda la base SQLite en `/data`, así que hace falta un volumen persistente montado ahí. En Railway: Deploy from GitHub repo, agregar un Volume en `/data`, las variables de entorno y un dominio público. Funciona igual en Fly.io, Render con disco o un VPS.
+El `Dockerfile` compila la app y guarda la base SQLite en `/data`, así que hace falta un volumen persistente montado ahí. En Railway: Deploy from GitHub repo, agregar un Volume en `/data`, las variables de entorno y un dominio público. Funciona igual en Fly.io, Render con disco o un VPS.
 
 ## Código
 
@@ -69,7 +75,10 @@ src/reconcile.js   conciliación de respaldo
 src/reminders.js   recordatorios automáticos
 src/demo.js        condominio de ejemplo para /demo
 src/db.js          esquema SQLite
-src/views/         HTML generado en el servidor
-public/            CSS y JS del navegador
+src/views/         páginas (React renderizado en el servidor)
+src/components/ui/ componentes de shadcn/ui
+src/styles.css     tema y estilos de Tailwind
+scripts/build.mjs  compila el servidor y el CSS
+public/            JS del navegador e íconos
 test/              pruebas con node:test
 ```
